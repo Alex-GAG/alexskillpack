@@ -1,0 +1,4 @@
+interface:
+  display_name: "ad-creative-yandex"
+  short_description: "ТЗ и графические креативы для РСЯ"
+  default_prompt: "Используй $ad-creative-yandex, чтобы предложить концепции для РСЯ и подготовить ТЗ на выбранный визуал."
