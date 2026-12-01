@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export an opaque ad at its native size or downsample it to fit the placement."""
+"""Crop and export an opaque ad at its native size or downsampled."""
 
 import argparse
 import io
@@ -17,11 +17,17 @@ def positive_int(value):
     return number
 
 
-def load_artwork(source, size, srgb):
+def load_artwork(source, size, srgb, crop=None):
     with Image.open(source) as original:
         if getattr(original, "n_frames", 1) != 1:
             raise ValueError("The source must be a single, composed frame.")
         image = ImageOps.exif_transpose(original)
+        if crop is not None:
+            left, top, right, bottom = crop
+            if not (0 <= left < right <= image.width and 0 <= top < bottom <= image.height):
+                raise ValueError("Crop must be a non-empty rectangle inside the source.")
+            image = image.crop(crop)
+
         width, height = size
         if image.width < width or image.height < height:
             raise ValueError(
@@ -97,6 +103,13 @@ def main():
     parser.add_argument("--width", required=True, type=positive_int)
     parser.add_argument("--height", required=True, type=positive_int)
     parser.add_argument("--max-bytes", required=True, type=positive_int)
+    parser.add_argument(
+        "--crop",
+        nargs=4,
+        type=int,
+        metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"),
+        help="reviewed rectangle in source pixels after applying EXIF orientation",
+    )
     args = parser.parse_args()
 
     formats = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG"}
@@ -106,7 +119,7 @@ def main():
 
     try:
         srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
-        image = load_artwork(args.source, (args.width, args.height), srgb)
+        image = load_artwork(args.source, (args.width, args.height), srgb, args.crop)
         data = encode(image, image_format, srgb, args.max_bytes)
         write_new(args.destination, data)
     except (OSError, ValueError, ImageCms.PyCMSError) as error:
